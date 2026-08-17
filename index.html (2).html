@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<!-- ============================================================
+  FOR DESIGN LAB — Monochrome Image Lab
+  © fordesignforme  ·  https://t.me/fordesignforme
+  All rights reserved. Unauthorized copying or redistribution
+  of this source is prohibited.
+  Privacy: all image processing happens 100% locally in your
+  browser (WebGL). No photo is ever uploaded or stored anywhere.
+============================================================ -->
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>FOR DESIGN LAB</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+  :root{--bg:#0a0a0a;--fg:#e8e8e8;--dim:#666;--line:#2a2a2a;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--fg);font-family:'Space Mono',monospace;display:flex;height:100vh;overflow:hidden;-webkit-user-select:none;user-select:none;}
+  ::selection{background:#fff;color:#000;}
+  #sidebar{width:300px;background:#0d0d0d;border-right:1px solid var(--line);padding:18px 16px;overflow-y:auto;height:100vh;flex-shrink:0;}
+  #sidebar::-webkit-scrollbar{width:6px;}#sidebar::-webkit-scrollbar-thumb{background:var(--line);}
+  h1{font-size:15px;font-weight:700;letter-spacing:3px;margin-bottom:2px;}
+  .sub{font-size:9px;color:var(--dim);margin-bottom:14px;letter-spacing:1px;}
+  .undoRow{display:flex;gap:5px;margin-bottom:6px;}
+  .undoRow button{margin:0;}
+  #main{flex:1;display:flex;flex-direction:column;min-width:0;}
+  #stage{flex:1;display:flex;align-items:center;justify-content:center;position:relative;padding:24px;min-height:0;overflow:hidden;
+    background-image:radial-gradient(var(--line) 0.5px,transparent 0.5px);background-size:14px 14px;background-color:#080808;}
+  #wrap{position:relative;display:inline-flex;max-width:100%;max-height:100%;}
+  canvas#glcanvas{display:block;max-width:100%;max-height:calc(100vh - 120px);border:1px solid var(--line);}
+  #overlay{position:absolute;top:0;left:0;cursor:crosshair;width:100%;height:100%;}
+  .fx{border:1px solid var(--line);margin-bottom:5px;background:#0a0a0a;transition:.15s;}
+  .fx.on{border-color:var(--fg);background:#141414;}
+  .fx-head{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;}
+  .fx-head span{font-size:10px;font-weight:700;letter-spacing:1px;}
+  .fx-body{padding:0 10px 8px;display:none;}
+  .fx.on .fx-body{display:block;}
+  label{font-size:8px;display:block;margin-top:6px;color:var(--dim);letter-spacing:.5px;text-transform:uppercase;}
+  input[type=range]{width:100%;accent-color:var(--fg);height:2px;margin-top:2px;}
+  .toggle{width:30px;height:16px;background:#222;border:1px solid var(--line);position:relative;transition:.2s;cursor:pointer;flex-shrink:0;}
+  .toggle.active{background:var(--fg);}
+  .toggle::after{content:'';position:absolute;width:10px;height:10px;background:#555;top:2px;left:2px;transition:.2s;}
+  .toggle.active::after{left:17px;background:#000;}
+  button,.filebtn{display:block;width:100%;padding:10px;margin-bottom:6px;cursor:pointer;background:transparent;color:var(--fg);
+    border:1px solid var(--line);font-family:inherit;font-weight:700;letter-spacing:2px;text-align:center;font-size:10px;transition:.15s;text-transform:uppercase;}
+  button:hover,.filebtn:hover{background:var(--fg);color:#000;border-color:var(--fg);}
+  button:disabled{opacity:.3;cursor:not-allowed;}
+  button:disabled:hover{background:transparent;color:var(--fg);border-color:var(--line);}
+  .primary{background:var(--fg);color:#000;}
+  #fileinput{display:none;}
+  .section-title{font-size:9px;color:var(--dim);margin:16px 0 8px;letter-spacing:2px;text-transform:uppercase;border-top:1px solid var(--line);padding-top:12px;}
+  .typebtns{display:flex;gap:5px;margin-bottom:8px;}
+  .typebtns button{flex:1;margin:0;padding:8px 2px;font-size:9px;letter-spacing:1px;}
+  .typebtns button.sel{background:var(--fg);color:#000;}
+  .hint{font-size:8px;color:var(--dim);line-height:1.7;margin-bottom:8px;letter-spacing:.5px;}
+  .privacy{font-size:8px;color:#4a4;line-height:1.6;margin-bottom:8px;letter-spacing:.5px;border:1px solid #1a2a1a;padding:6px;}
+  #timeline{background:#0d0d0d;border-top:1px solid var(--line);padding:10px 18px;display:flex;align-items:center;gap:14px;flex-shrink:0;}
+  #playbtn{width:40px;height:30px;margin:0;font-size:11px;}
+  #timeslider{flex:1;accent-color:var(--fg);}
+  #timelabel{font-size:9px;color:var(--dim);width:56px;text-align:right;letter-spacing:1px;}
+  .credit{font-size:8px;color:var(--dim);margin-top:14px;line-height:1.7;letter-spacing:.5px;border-top:1px solid var(--line);padding-top:12px;}
+  .credit a{color:var(--fg);text-decoration:none;border-bottom:1px solid var(--dim);}
+  .credit a:hover{color:#fff;border-color:#fff;}
+</style>
+</head>
+<body>
+<div id="sidebar">
+  <h1>FOR DESIGN LAB</h1>
+  <div class="sub">MONOCHROME IMAGE LAB</div>
+  <div class="privacy">🔒 Все фото обрабатываются только в вашем браузере. Ничего не загружается на сервер и нигде не сохраняется.</div>
+  <label class="filebtn" for="fileinput">↑ Загрузить фото</label>
+  <input type="file" id="fileinput" accept="image/*">
+  <div class="undoRow"><button id="undoBtn">↶ Undo</button><button id="redoBtn">↷ Redo</button></div>
+  <button class="primary" id="randomize">◈ Рандом</button>
+  <button id="reset">↺ Сброс</button>
+  <button id="save">↓ Скачать PNG</button>
+
+  <div class="section-title">Точки деформации</div>
+  <div class="hint">2× клик по фото — добавить<br>2× клик по точке — удалить<br>Тянуть — деформировать · Колёсико — радиус<br>Ctrl+Z / Ctrl+Y — назад/вперёд · Пробел — пауза</div>
+  <div class="typebtns">
+    <button id="tWarp" class="sel">Warp</button>
+    <button id="tBulge">Bulge</button>
+  </div>
+  <label>Радиус: <span id="lblRad">0.20</span></label>
+  <input type="range" id="newRadius" min="0.05" max="0.6" step="0.01" value="0.2">
+  <label>Сила: <span id="lblStr">0.60</span></label>
+  <input type="range" id="newStrength" min="0.1" max="2" step="0.05" value="0.6">
+  <button id="clearPoints">✕ Убрать точки</button>
+
+  <div class="section-title">Эффекты</div>
+  <div id="fxlist"></div>
+
+  <div class="credit">
+    Автор проекта — <b>fordesignforme</b><br>
+    Поддержать автора:<br>
+    <a href="https://t.me/fordesignforme" target="_blank" rel="noopener noreferrer">t.me/fordesignforme</a>
+  </div>
+</div>
+
+<div id="main">
+  <div id="stage"><div id="wrap"><canvas id="glcanvas"></canvas><canvas id="overlay"></canvas></div></div>
+  <div id="timeline">
+    <button id="playbtn">■</button>
+    <input type="range" id="timeslider" min="0" max="10" step="0.01" value="0">
+    <span id="timelabel">0.00s</span>
+  </div>
+</div>
+
+<script>
+"use strict";
+const MAX_PTS=32;
+const EFFECTS=[
+  {id:'spikes',name:'01 SPIKES',params:{amt:{v:0.25,max:0.7},count:{v:80,max:300,min:10},thresh:{v:0.5,max:1}}},
+  {id:'crystal',name:'02 CRYSTAL EXTRUDE',params:{amt:{v:0.15,max:0.5},cells:{v:40,max:120,min:5},sharp:{v:3,max:10,min:1}}},
+  {id:'block',name:'03 BLOCK DISPLACE',params:{grid:{v:16,max:60,min:4},amt:{v:0.08,max:0.4},thresh:{v:0.4,max:1}}},
+  {id:'posmelt',name:'04 POSTERIZE MELT',params:{levels:{v:3,max:8,min:2},melt:{v:0.15,max:0.6},tint:{v:0,max:1}}},
+  {id:'dither',name:'05 DITHER · BAYER',params:{scale:{v:2,max:8,min:1},levels:{v:2,max:6,min:2}}},
+  {id:'halftone',name:'06 HALFTONE',params:{size:{v:6,max:24,min:2},angle:{v:0.4,max:1.57}}},
+  {id:'grain',name:'07 FILM GRAIN',params:{amt:{v:0.25,max:0.8},speed:{v:1,max:5}}},
+  {id:'pixel',name:'08 ASCII PIXELATE',params:{size:{v:8,max:40,min:2},mono:{v:0,max:1}}},
+  {id:'explode',name:'09 EXPLODE · RADIAL',params:{amt:{v:0.2,max:0.6},spikes:{v:12,max:40}}},
+  {id:'shatter',name:'10 SHATTER · VORONOI',params:{cells:{v:8,max:30,min:2},amt:{v:0.05,max:0.25}}},
+  {id:'liquify',name:'11 LIQUIFY MELT',params:{amt:{v:0.4,max:2},freq:{v:8,max:40},speed:{v:1,max:5}}},
+  {id:'swirl',name:'12 SWIRL VORTEX',params:{strength:{v:3,max:15,min:-15},radius:{v:0.6,max:1}}},
+  {id:'rgb',name:'13 CHROMA SPLIT',params:{amt:{v:0.02,max:0.15},angle:{v:0,max:6.28}}},
+  {id:'slice',name:'14 SLICE GLITCH',params:{amt:{v:0.1,max:0.5},count:{v:12,max:60}}},
+  {id:'wave',name:'15 WAVE WARP',params:{ampX:{v:0.03,max:0.2},ampY:{v:0.03,max:0.2},freq:{v:10,max:50}}},
+  {id:'noise',name:'16 NOISE TURBULENCE',params:{amt:{v:0.08,max:0.4},scale:{v:4,max:20},speed:{v:0.5,max:4}}},
+];
+const state={};
+EFFECTS.forEach(fx=>{state[fx.id]={on:false,params:{}};for(const k in fx.params)state[fx.id].params[k]=fx.params[k].v;});
+let points=[],newType=0,newRadius=0.2,newStrength=0.6;
+
+const fxlist=document.getElementById('fxlist');
+EFFECTS.forEach(fx=>{
+  const div=document.createElement('div');div.className='fx';div.id='fx-'+fx.id;
+  let h=`<div class="fx-head"><span>${fx.name}</span><div class="toggle" data-fx="${fx.id}"></div></div><div class="fx-body">`;
+  for(const k in fx.params){const p=fx.params[k];
+    h+=`<label>${k} · <span id="lbl-${fx.id}-${k}">${p.v}</span></label>
+    <input type="range" min="${p.min??0}" max="${p.max}" step="0.01" value="${p.v}" data-fx="${fx.id}" data-p="${k}">`;}
+  h+=`</div>`;div.innerHTML=h;fxlist.appendChild(div);
+});
+document.querySelectorAll('.toggle').forEach(t=>t.onclick=()=>{
+  const id=t.dataset.fx;state[id].on=!state[id].on;
+  t.classList.toggle('active');document.getElementById('fx-'+id).classList.toggle('on');render();pushhistory();});
+document.querySelectorAll('input[type=range][data-fx]').forEach(r=>{
+  r.oninput=()=>{const fx=r.dataset.fx,p=r.dataset.p;state[fx].params[p]=parseFloat(r.value);
+    document.getElementById('lbl-'+fx+'-'+p).textContent=parseFloat(r.value).toFixed(2);render();};
+  r.onchange=()=>pushhistory();});
+document.getElementById('tWarp').onclick=()=>{newType=0;tWarp.className='sel';tBulge.className='';};
+document.getElementById('tBulge').onclick=()=>{newType=1;tBulge.className='sel';tWarp.className='';};
+document.getElementById('newRadius').oninput=e=>{newRadius=parseFloat(e.target.value);lblRad.textContent=newRadius.toFixed(2);};
+document.getElementById('newStrength').oninput=e=>{newStrength=parseFloat(e.target.value);lblStr.textContent=newStrength.toFixed(2);};
+document.getElementById('clearPoints').onclick=()=>{points=[];render();drawOverlay();pushhistory();};
+
+const canvas=document.getElementById('glcanvas');
+const gl=canvas.getContext('webgl',{preserveDrawingBuffer:true});
+let texture=null,sourceImage=null;
+
+const VERT=`attribute vec2 p;varying vec2 uv;
+void main(){uv=vec2(p.x*0.5+0.5,1.0-(p.y*0.5+0.5));gl_Position=vec4(p,0.0,1.0);}`;
+
+const FRAG=`precision highp float;
+varying vec2 uv;uniform sampler2D tex;uniform float uTime;uniform vec2 uRes;
+uniform int uNumPts;uniform vec2 pPos[${MAX_PTS}];uniform vec2 pDisp[${MAX_PTS}];
+uniform float pRad[${MAX_PTS}];uniform float pType[${MAX_PTS}];
+uniform int e_spikes;uniform float spikes_amt,spikes_count,spikes_thresh;
+uniform int e_crystal;uniform float crystal_amt,crystal_cells,crystal_sharp;
+uniform int e_block;uniform float block_grid,block_amt,block_thresh;
+uniform int e_posmelt;uniform float posmelt_levels,posmelt_melt,posmelt_tint;
+uniform int e_dither;uniform float dither_scale,dither_levels;
+uniform int e_halftone;uniform float halftone_size,halftone_angle;
+uniform int e_grain;uniform float grain_amt,grain_speed;
+uniform int e_pixel;uniform float pixel_size,pixel_mono;
+uniform int e_explode;uniform float explode_amt,explode_spikes;
+uniform int e_shatter;uniform float shatter_cells,shatter_amt;
+uniform int e_liquify;uniform float liquify_amt,liquify_freq,liquify_speed;
+uniform int e_swirl;uniform float swirl_strength,swirl_radius;
+uniform int e_rgb;uniform float rgb_amt,rgb_angle;
+uniform int e_slice;uniform float slice_amt,slice_count;
+uniform int e_wave;uniform float wave_ampX,wave_ampY,wave_freq;
+uniform int e_noise;uniform float noise_amt,noise_scale,noise_speed;
+
+float rand(vec2 c){return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453);}
+float noise2(vec2 p){vec2 i=floor(p),f=fract(p);
+  float a=rand(i),b=rand(i+vec2(1,0)),c=rand(i+vec2(0,1)),d=rand(i+vec2(1,1));
+  vec2 u=f*f*(3.0-2.0*f);return mix(a,b,u.x)+(c-a)*u.y*(1.0-u.x)+(d-b)*u.x*u.y;}
+float luma(vec3 c){return dot(c,vec3(0.299,0.587,0.114));}
+float bayer(vec2 pos){int x=int(mod(pos.x,4.0)),y=int(mod(pos.y,4.0));int idx=x+y*4;
+  for(int i=0;i<16;i++){if(i==idx){float m;
+    if(i==0)m=0.0;else if(i==1)m=8.0;else if(i==2)m=2.0;else if(i==3)m=10.0;
+    else if(i==4)m=12.0;else if(i==5)m=4.0;else if(i==6)m=14.0;else if(i==7)m=6.0;
+    else if(i==8)m=3.0;else if(i==9)m=11.0;else if(i==10)m=1.0;else if(i==11)m=9.0;
+    else if(i==12)m=15.0;else if(i==13)m=7.0;else if(i==14)m=13.0;else m=5.0;
+    return m/16.0;}}return 0.0;}
+vec2 voronoiCell(vec2 p){vec2 n=floor(p),f=fract(p);vec2 mo=n;float md=8.0;
+  for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));
+    vec2 o=vec2(rand(n+g),rand(n+g+7.0));vec2 r=g+o-f;float d=dot(r,r);
+    if(d<md){md=d;mo=n+g;}}}return mo;}
+float voronoiDist(vec2 p){vec2 n=floor(p),f=fract(p);float md=8.0;
+  for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){vec2 g=vec2(float(i),float(j));
+    vec2 o=vec2(rand(n+g),rand(n+g+7.0));vec2 r=g+o-f;float d=length(r);
+    if(d<md){md=d;}}}return md;}
+
+void main(){
+  vec2 st=uv;vec2 center=vec2(0.5);
+  vec2 disp=vec2(0.0);
+  for(int i=0;i<${MAX_PTS};i++){if(i>=uNumPts)break;
+    vec2 d=st-pPos[i];float r2=dot(d,d);float sig=pRad[i]*pRad[i];
+    float w=exp(-r2/(2.0*sig*0.25+0.0001));
+    if(pType[i]<0.5){disp+=pDisp[i]*w;}
+    else{float mag=length(pDisp[i])*6.0;float dir=(pDisp[i].x+pDisp[i].y)>=0.0?1.0:-1.0;
+      disp+=normalize(d+0.0001)*w*mag*dir*pRad[i];}}
+  st-=disp;
+
+  if(e_spikes==1){float base=luma(texture2D(tex,st).rgb);
+    float ang=atan(st.y-0.5,st.x-0.5);float ray=sin(ang*spikes_count)*0.5+0.5;ray=pow(ray,3.0);
+    float mask=step(spikes_thresh,base);vec2 dir=normalize(st-center+0.0001);
+    st-=dir*ray*spikes_amt*mask;}
+  if(e_crystal==1){vec2 vp=st*crystal_cells;float vd=voronoiDist(vp);vec2 cell=voronoiCell(vp);
+    vec2 cdir=normalize(st-(cell+0.5)/crystal_cells+0.0001);float spike=pow(1.0-vd,crystal_sharp);
+    float br=luma(texture2D(tex,st).rgb);st-=cdir*spike*crystal_amt*(0.3+br);}
+  if(e_block==1){vec2 g=floor(st*block_grid)/block_grid;float br=luma(texture2D(tex,g).rgb);
+    if(br>block_thresh){vec2 off=(vec2(rand(g),rand(g+2.3))-0.5)*block_amt;st+=off;}}
+  if(e_explode==1){vec2 d=st-center;float ang=atan(d.y,d.x);
+    float sp=sin(ang*explode_spikes)*0.5+0.5;st=center+d*(1.0+explode_amt*sp);}
+  if(e_shatter==1){vec2 vp=st*shatter_cells;vec2 cell=voronoiCell(vp);
+    vec2 off=(vec2(rand(cell),rand(cell+3.0))-0.5)*shatter_amt;st+=off;}
+  if(e_swirl==1){vec2 d=st-center;float r=length(d);
+    if(r<swirl_radius){float pct=(swirl_radius-r)/swirl_radius;float a=pct*pct*swirl_strength;
+    float s=sin(a),c=cos(a);d=vec2(d.x*c-d.y*s,d.x*s+d.y*c);}st=center+d;}
+  if(e_liquify==1){st.x+=sin(st.y*liquify_freq+uTime*liquify_speed)*liquify_amt*0.1;
+    st.y+=cos(st.x*liquify_freq*0.7+uTime*liquify_speed*1.3)*liquify_amt*0.1;}
+  if(e_wave==1){st.x+=sin(st.y*wave_freq+uTime)*wave_ampX;st.y+=cos(st.x*wave_freq+uTime)*wave_ampY;}
+  if(e_noise==1){float nx=noise2(st*noise_scale+uTime*noise_speed);
+    float ny=noise2(st*noise_scale+50.0-uTime*noise_speed);st+=(vec2(nx,ny)-0.5)*noise_amt;}
+  if(e_slice==1){float row=floor(st.y*slice_count);
+    float sh=(rand(vec2(row,floor(uTime*3.0)))-0.5)*slice_amt;st.x+=sh;}
+
+  vec2 sampUV=st;
+  if(e_pixel==1){vec2 px=uRes/pixel_size;sampUV=floor(st*px)/px;}
+
+  vec4 col;
+  if(e_rgb==1){vec2 off=vec2(cos(rgb_angle),sin(rgb_angle))*rgb_amt;
+    col.r=texture2D(tex,sampUV+off).r;col.g=texture2D(tex,sampUV).g;col.b=texture2D(tex,sampUV-off).b;col.a=1.0;
+  }else{col=texture2D(tex,sampUV);}
+
+  if(e_posmelt==1){float meltY=sin(uv.x*30.0)*posmelt_melt*0.3;
+    vec4 mc=texture2D(tex,sampUV+vec2(0.0,meltY));col=mix(col,mc,0.6);
+    float lv=posmelt_levels;col.rgb=floor(col.rgb*lv+0.5)/lv;
+    if(posmelt_tint>0.5){float l=luma(col.rgb);
+      col.rgb=l>0.5?vec3(0.95,0.92,0.1):mix(vec3(0.4,0.4,0.45),vec3(0.1),step(l,0.25));}}
+
+  if(e_pixel==1&&pixel_mono>0.5){float l=luma(col.rgb);col.rgb=vec3(step(0.5,l));}
+  if(e_grain==1){float g=rand(uv+vec2(uTime*grain_speed*0.13,uTime*grain_speed*0.07))-0.5;
+    float lm=luma(col.rgb);float resp=smoothstep(0.0,0.5,lm);col.rgb+=g*grain_amt*resp;}
+  if(e_halftone==1){float a=halftone_angle;mat2 rot=mat2(cos(a),-sin(a),sin(a),cos(a));
+    vec2 hp=rot*(uv*uRes)/halftone_size;vec2 cc=fract(hp)-0.5;
+    float l=luma(col.rgb);float rad=sqrt(l)*0.6;float dt=smoothstep(rad,rad-0.08,length(cc));col.rgb=vec3(dt);}
+  if(e_dither==1){float l=luma(col.rgb);float lv=dither_levels;
+    float bv=bayer(uv*uRes/dither_scale);float q=floor(l*lv+bv)/(lv-1.0);col.rgb=vec3(clamp(q,0.0,1.0));}
+
+  gl_FragColor=vec4(col.rgb,1.0);
+}`;
+
+function compile(t,s){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+  if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(sh));return sh;}
+const prog=gl.createProgram();
+gl.attachShader(prog,compile(gl.VERTEX_SHADER,VERT));
+gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,FRAG));
+gl.linkProgram(prog);gl.useProgram(prog);
+const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const loc=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(loc);
+gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+const U=n=>gl.getUniformLocation(prog,n);
+
+function uploadTexture(src){
+  if(!texture)texture=gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D,texture);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);}
+
+const playbtn=document.getElementById('playbtn'),timeslider=document.getElementById('timeslider'),timelabel=document.getElementById('timelabel');
+let playing=true,effTime=0,lastFrame=performance.now(),DUR=10;
+function togglePlay(){playing=!playing;playbtn.textContent=playing?'■':'▶';lastFrame=performance.now();}
+playbtn.onclick=togglePlay;
+timeslider.oninput=()=>{effTime=parseFloat(timeslider.value);playing=false;playbtn.textContent='▶';render();};
+
+function packPoints(){
+  const pos=new Float32Array(MAX_PTS*2),dp=new Float32Array(MAX_PTS*2),
+    rd=new Float32Array(MAX_PTS),ty=new Float32Array(MAX_PTS);
+  points.forEach((p,i)=>{if(i>=MAX_PTS)return;pos[i*2]=p.x;pos[i*2+1]=p.y;
+    dp[i*2]=(p.x-p.ox)*p.strength;dp[i*2+1]=(p.y-p.oy)*p.strength;rd[i]=p.radius;ty[i]=p.type;});
+  gl.uniform1i(U('uNumPts'),Math.min(points.length,MAX_PTS));
+  gl.uniform2fv(U('pPos'),pos);gl.uniform2fv(U('pDisp'),dp);
+  gl.uniform1fv(U('pRad'),rd);gl.uniform1fv(U('pType'),ty);}
+function render(){
+  if(!sourceImage)return;uploadTexture(sourceImage);
+  gl.uniform1f(U('uTime'),effTime);gl.uniform2f(U('uRes'),canvas.width,canvas.height);
+  packPoints();
+  EFFECTS.forEach(fx=>{gl.uniform1i(U('e_'+fx.id),state[fx.id].on?1:0);
+    for(const k in fx.params)gl.uniform1f(U(fx.id+'_'+k),state[fx.id].params[k]);});
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
+function hasAnim(){return['grain','liquify','wave','noise','slice','shatter'].some(id=>state[id].on);}
+function loop(now){
+  if(playing&&hasAnim()){const dt=(now-lastFrame)/1000;lastFrame=now;
+    effTime=(effTime+dt)%DUR;timeslider.value=effTime;timelabel.textContent=effTime.toFixed(2)+'s';render();}
+  else{lastFrame=now;timelabel.textContent=effTime.toFixed(2)+'s';}
+  requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+
+const overlay=document.getElementById('overlay');const octx=overlay.getContext('2d');
+function drawOverlay(){
+  octx.clearRect(0,0,overlay.width,overlay.height);
+  points.forEach(p=>{const x=p.x*overlay.width,y=p.y*overlay.height;
+    octx.beginPath();octx.arc(x,y,p.radius*overlay.width*0.5,0,7);
+    octx.strokeStyle=p.type===0?'rgba(255,255,255,.15)':'rgba(255,255,255,.3)';octx.lineWidth=1;octx.stroke();
+    const ox=p.ox*overlay.width,oy=p.oy*overlay.height;
+    octx.beginPath();octx.moveTo(ox,oy);octx.lineTo(x,y);octx.strokeStyle='#fff';octx.lineWidth=1.5;octx.stroke();
+    octx.beginPath();octx.arc(x,y,6,0,7);octx.fillStyle=p.type===0?'#fff':'#000';octx.fill();
+    octx.strokeStyle='#fff';octx.lineWidth=2;octx.stroke();});
+}
+function evUV(e){const r=overlay.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};}
+function hitTest(uv){for(let i=points.length-1;i>=0;i--){const p=points[i];
+  const dx=(uv.x-p.x)*overlay.width,dy=(uv.y-p.y)*overlay.height;
+  if(Math.sqrt(dx*dx+dy*dy)<12)return i;}return -1;}
+let dragIdx=-1;
+overlay.addEventListener('pointerdown',e=>{const uv=evUV(e);const i=hitTest(uv);
+  if(i>=0){dragIdx=i;overlay.setPointerCapture(e.pointerId);}});
+overlay.addEventListener('pointermove',e=>{if(dragIdx<0)return;const uv=evUV(e);
+  points[dragIdx].x=Math.max(0,Math.min(1,uv.x));points[dragIdx].y=Math.max(0,Math.min(1,uv.y));
+  render();drawOverlay();});
+overlay.addEventListener('pointerup',e=>{if(dragIdx>=0){overlay.releasePointerCapture(e.pointerId);dragIdx=-1;pushhistory();}});
+overlay.addEventListener('dblclick',e=>{const uv=evUV(e);const i=hitTest(uv);
+  if(i>=0){points.splice(i,1);}
+  else{points.push({x:uv.x,y:uv.y,ox:uv.x,oy:uv.y,radius:newRadius,strength:newStrength,type:newType});}
+  render();drawOverlay();pushhistory();});
+overlay.addEventListener('wheel',e=>{const uv=evUV(e);const i=hitTest(uv);
+  if(i>=0){e.preventDefault();points[i].radius=Math.max(0.05,Math.min(0.8,points[i].radius-e.deltaY*0.0005));
+    render();drawOverlay();}},{passive:false});
+
+function syncOverlay(){overlay.style.width=canvas.offsetWidth+'px';overlay.style.height=canvas.offsetHeight+'px';
+  overlay.width=canvas.offsetWidth;overlay.height=canvas.offsetHeight;drawOverlay();}
+function loadImage(img){sourceImage=img;const max=1300;let w=img.width,h=img.height;
+  if(w>max||h>max){const r=Math.min(max/w,max/h);w=Math.round(w*r);h=Math.round(h*r);}
+  canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);render();requestAnimationFrame(syncOverlay);}
+window.addEventListener('resize',()=>syncOverlay());
+
+let history=[],hpos=-1;
+function snapshot(){return JSON.stringify({
+  state:Object.fromEntries(Object.entries(state).map(([k,v])=>[k,{on:v.on,params:{...v.params}}])),
+  points:points.map(p=>({...p}))});}
+function pushhistory(){const snap=snapshot();if(history[hpos]===snap)return;
+  history=history.slice(0,hpos+1);history.push(snap);if(history.length>60)history.shift();
+  hpos=history.length-1;updateUndoBtns();}
+function applySnapshot(snap){const o=JSON.parse(snap);
+  EFFECTS.forEach(fx=>{const s=o.state[fx.id];if(!s)return;state[fx.id].on=s.on;
+    const tog=document.querySelector('.toggle[data-fx="'+fx.id+'"]');
+    tog.classList.toggle('active',s.on);document.getElementById('fx-'+fx.id).classList.toggle('on',s.on);
+    for(const k in fx.params){state[fx.id].params[k]=s.params[k];
+      const inp=document.querySelector('input[data-fx="'+fx.id+'"][data-p="'+k+'"]');
+      if(inp){inp.value=s.params[k];document.getElementById('lbl-'+fx.id+'-'+k).textContent=parseFloat(s.params[k]).toFixed(2);}}});
+  points=o.points.map(p=>({...p}));render();drawOverlay();}
+function undo(){if(hpos>0){hpos--;applySnapshot(history[hpos]);updateUndoBtns();}}
+function redo(){if(hpos<history.length-1){hpos++;applySnapshot(history[hpos]);updateUndoBtns();}}
+function updateUndoBtns(){undoBtn.disabled=hpos<=0;redoBtn.disabled=hpos>=history.length-1;}
+document.getElementById('undoBtn').onclick=undo;
+document.getElementById('redoBtn').onclick=redo;
+
+// ==== КЛАВИШИ: пробел = ТОЛЬКО плей/стоп ====
+window.addEventListener('keydown',e=>{
+  // Пробел перехватываем ПЕРВЫМ (capture) и гасим нативный клик по кнопке/тумблеру
+  if(e.code==='Space'||e.key===' '){
+    e.preventDefault();e.stopPropagation();
+    if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+    togglePlay();
+    return;
+  }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.shiftKey){e.preventDefault();undo();}
+  else if((e.ctrlKey||e.metaKey)&&(e.key.toLowerCase()==='y'||(e.key.toLowerCase()==='z'&&e.shiftKey))){e.preventDefault();redo();}
+},true); // capture=true — ловим до кнопок
+
+document.getElementById('fileinput').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=ev=>{const img=new Image();img.onload=()=>{loadImage(img);pushhistory();};img.src=ev.target.result;};
+  r.readAsDataURL(f);};
+document.getElementById('reset').onclick=()=>{
+  EFFECTS.forEach(fx=>state[fx.id].on=false);points=[];effTime=0;timeslider.value=0;
+  document.querySelectorAll('.toggle').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.fx').forEach(f=>f.classList.remove('on'));render();drawOverlay();pushhistory();};
+document.getElementById('randomize').onclick=()=>{
+  EFFECTS.forEach(fx=>{const on=Math.random()>0.6;state[fx.id].on=on;
+    const t=document.querySelector('.toggle[data-fx="'+fx.id+'"]');t.classList.toggle('active',on);
+    document.getElementById('fx-'+fx.id).classList.toggle('on',on);
+    for(const k in fx.params){const p=fx.params[k],min=p.min??0,val=min+Math.random()*(p.max-min);
+      state[fx.id].params[k]=val;const inp=document.querySelector('input[data-fx="'+fx.id+'"][data-p="'+k+'"]');
+      if(inp){inp.value=val;document.getElementById('lbl-'+fx.id+'-'+k).textContent=val.toFixed(2);}}});
+  points=[];const n=3+Math.floor(Math.random()*4);
+  for(let i=0;i<n;i++){const x=Math.random(),y=Math.random();
+    points.push({x:x+(Math.random()-0.5)*0.25,y:y+(Math.random()-0.5)*0.25,ox:x,oy:y,
+      radius:0.1+Math.random()*0.3,strength:0.4+Math.random()*1.0,type:Math.random()>0.5?1:0});}
+  render();drawOverlay();pushhistory();};
+document.getElementById('save').onclick=()=>{render();
+  const a=document.createElement('a');a.download='fordesign_'+Date.now()+'.png';
+  a.href=canvas.toDataURL('image/png');a.click();};
+
+// защита: блок правого клика и перетаскивания с canvas
+[canvas,overlay].forEach(c=>{c.addEventListener('contextmenu',e=>e.preventDefault());
+  c.addEventListener('dragstart',e=>e.preventDefault());});
+
+// снимаем фокус с кнопок/тумблеров после клика — чтобы пробел не «нажимал» их
+document.querySelectorAll('button, .toggle, .filebtn').forEach(el=>{
+  el.addEventListener('click',()=>{if(el.blur)el.blur();});
+});
+
+// стартовый экран — чёрный фон + белый текст
+window.addEventListener('load',()=>{
+  const c=document.createElement('canvas');c.width=900;c.height=700;const x=c.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,900,700);
+  x.fillStyle='#fff';x.textAlign='center';
+  x.font='bold 46px "Space Mono",monospace';x.fillText('FOR DESIGN LAB',450,320);
+  x.font='16px monospace';x.fillStyle='#888';
+  x.fillText('Загрузите изображение, чтобы начать',450,370);
+  const img=new Image();img.onload=()=>{loadImage(img);pushhistory();updateUndoBtns();};img.src=c.toDataURL();});
+</script>
+</body>
+</html>
